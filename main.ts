@@ -1,41 +1,43 @@
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-// Kitchen Perfumery: an inspired-by Libre parfum made by weight.
-// The formula is built around lavender and orange blossom over
-// vanilla, lifted with bergamot, in perfumer's alcohol.
-const entry = `Kitchen Perfumery: Inspired-by Libre Parfum (100g total)
+// Kitchen Perfumery: Velvet Vanilla Edition, an inspired-by Libre
+// parfum built by weight around lavender and orange blossom over
+// vanilla and musk, in perfumer's alcohol.
+const entry = `Velvet Vanilla Edition (10.00 g total)
+Weigh into a 10 mL glass bottle (10.00 g total): 8.00 g perfumer's alcohol. Top: 0.20 g lavender EO, 0.15 g mandarin EO, 0.10 g blackcurrant bud abs, 0.10 g petitgrain EO. Heart: 0.15 g lavender abs, 0.30 g orange blossom abs, 0.15 g jasmine abs. Base: 0.25 g ethylene brassylate (synthetic musk), 0.35 g vanilla abs, 0.15 g Virginia cedar EO, 0.10 g Ambroxan (synthetic ambergris).
+Steps: Blend oils in order from base to top, add alcohol, swirl gently, and rest 21 days in a dark drawer.
+Profile: Plush vanilla-forward floral with herbal lift. Safety: Patch-test on inner elbow 24h before full wear.`;
 
-For one batch, in a clean glass bottle on a gram scale:
-- Perfumer's alcohol: 84g
-- Bulgarian lavender oil: 6g
-- Orange blossom absolute: 5g
-- Vanilla absolute: 3g
-- Bergamot FCF oil: 2g
-Total: 100g
+// Verify the weighed amounts a reader sees add up to the stated
+// 10.00 g total by parsing them back out of the entry itself,
+// skipping the "(10.00 g total)" labels so they are not counted.
+const weighText = entry.replaceAll("(10.00 g total)", "");
+const amounts = [...weighText.matchAll(/(\d+\.\d\d) g/g)].map((m) => Number(m[1]));
+if (amounts.length !== 12) {
+  throw new Error(`expected 12 weighed amounts, found ${amounts.length}`);
+}
+const total = Math.round(amounts.reduce((sum, g) => sum + g, 0) * 100) / 100;
+if (total !== 10) throw new Error(`gram sum ${total.toFixed(2)} !== 10.00`);
+if (!entry.includes("(10.00 g total)")) throw new Error("entry missing stated total");
 
-Method: Weigh the lavender, orange blossom, vanilla and bergamot into the bottle. Swirl gently until they blend. Pour in the alcohol slowly, cap, and roll the bottle to mix without whipping in air.
-
-Maceration: Rest 14-21 days in a dark, cool cupboard. Shake once a day for the first week, then leave undisturbed. The scent rounds out as it sits; strain only if sediment appears.
-
-Safety: Keep away from eyes, open flames and children. Patch-test first: dab a drop inside your elbow and wait 24 hours before wearing.`;
-
-// The grams listed in the recipe must add up to the stated total.
-// Parse them back out of the entry's ingredient lines so the check
-// verifies what a reader actually sees, not a separate copy.
-const ingredientLines = entry
-  .split("\n")
-  .filter((line) => line.startsWith("- ") && line.endsWith("g"));
-const grams = ingredientLines.map((line) => {
-  const match = line.match(/(\d+)g$/);
-  if (!match) throw new Error(`cannot parse grams from: ${line}`);
-  return Number(match[1]);
-});
-const total = grams.reduce((sum, g) => sum + g, 0);
-if (total !== 100) throw new Error(`gram sum ${total} !== 100`);
-if (!entry.includes("Total: 100g")) throw new Error("entry missing stated total");
-if (!entry.trimEnd().endsWith("before wearing.")) {
-  throw new Error("entry must end with the patch-test note");
+const requiredNotes = [
+  "lavender",
+  "mandarin",
+  "blackcurrant",
+  "petitgrain",
+  "orange blossom",
+  "jasmine",
+  "musk",
+  "vanilla",
+  "cedar",
+  "ambergris",
+];
+for (const note of requiredNotes) {
+  if (!entry.toLowerCase().includes(note)) throw new Error(`entry missing note: ${note}`);
+}
+if (!entry.includes("Patch-test on inner elbow 24h before full wear.")) {
+  throw new Error("entry missing patch-test line");
 }
 
 const out = process.env.ENTRY_OUT || "/output/entry.txt";
@@ -48,4 +50,4 @@ if (readBack !== entry) throw new Error("read-back mismatch");
 if (readBack.length < 1 || readBack.length > 800) {
   throw new Error(`entry length ${readBack.length} outside 1..800`);
 }
-console.log(`wrote ${out} (${readBack.length} chars, grams sum ${total}g)`);
+console.log(`wrote ${out} (${readBack.length} chars, grams sum ${total.toFixed(2)}g)`);
